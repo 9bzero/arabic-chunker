@@ -1,0 +1,60 @@
+{
+  "author": "s (https://github.com/9bzero)",
+  "bin": {
+    "arabic-chunker": "./src/cli.js"
+  },
+  "bugs": {
+    "url": "https://github.com/9bzero/arabic-chunker/issues"
+  },
+  "description": "Zero-dependency, local-first Arabic-aware chunking for RAG: heading/paragraph/sentence boundaries with Arabic punctuation, token estimates, overlap, and offset + heading + language metadata. No embeddings API, no network.",
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    ".": {
+      "default": "./src/index.js",
+      "import": "./src/index.js",
+      "types": "./src/index.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "examples"
+  ],
+  "homepage": "https://github.com/9bzero/arabic-chunker#readme",
+  "keywords": [
+    "rag",
+    "chunking",
+    "text-splitter",
+    "arabic",
+    "nlp",
+    "embeddings",
+    "retrieval",
+    "ai-tools",
+    "cli",
+    "local-first",
+    "developer-tools"
+  ],
+  "license": "MIT",
+  "main": "./src/index.js",
+  "name": "arabic-chunker",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/9bzero/arabic-chunker.git"
+  },
+  "scripts": {
+    "example": "node examples/basic.mjs",
+    "test": "node --test"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "types": "./src/index.d.ts",
+  "version": "0.1.0"
+}

@@ -1,0 +1,33 @@
+name: Bug report
+description: Report incorrect chunking, offsets, or CLI behaviour
+labels: [bug]
+body:
+  - type: textarea
+    id: input
+    attributes:
+      label: Input text (minimal excerpt)
+      description: The exact text matters, especially for sentence-boundary bugs.
+    validations:
+      required: true
+  - type: input
+    id: options
+    attributes:
+      label: Options / CLI flags used
+      placeholder: "maxTokens: 90, overlapTokens: 15"
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Node version and arabic-chunker version
+      placeholder: "Node 20.11, arabic-chunker 0.1.0"

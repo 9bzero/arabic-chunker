@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an option, metadata field, or boundary rule
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What retrieval/chunking problem are you hitting today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Note the project is zero-dependency and deterministic by design.
