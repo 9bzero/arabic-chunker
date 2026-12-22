@@ -271,3 +271,90 @@ test('default overlap derives from maxTokens', () => {
   assert.ok(chunks.length > 2);
   assert.ok(chunks[1].overlapTokens > 0 && chunks[1].overlapTokens <= 6);
 });
+
+const TABLE_DOC = [
+  'مقدمة قصيرة عن مبيعات هذا الربع في المنطقة.',
+  '',
+  '| المدينة | المبيعات | النمو |',
+  '|---|---:|:---:|',
+  '| الرياض | ١٢٠ | ٥٪ |',
+  '| جدة | ٩٠ | ٣٪ |',
+  '| الطائف | ٤٠ | ٢٪ |',
+  '| الدمام | ٧٥ | ٤٪ |',
+  '',
+  'خاتمة التقرير هنا الآن.',
+].join('\n');
+
+test('a table larger than the budget stays whole in its own oversized chunk', () => {
+  const chunks = chunkText(TABLE_DOC, { maxTokens: 25, overlapTokens: 5 });
+  const tableChunks = chunks.filter((c) => c.blockTypes.includes('table'));
+  assert.equal(tableChunks.length, 1);
+  const [table] = tableChunks;
+  assert.equal(table.oversized, true);
+  assert.ok(table.tokenEstimate > 25);
+  // Header, delimiter, and every row travel together; offsets stay exact.
+  for (const row of ['| المدينة |', '| الرياض |', '| جدة |', '| الطائف |', '| الدمام |']) {
+    assert.ok(table.text.includes(row), row);
+  }
+  assert.equal(table.text, TABLE_DOC.slice(table.start, table.end));
+  // No row leaks into a neighbouring chunk, and prose chunks stay in budget.
+  for (const chunk of chunks) {
+    if (chunk !== table) {
+      assert.ok(!chunk.text.includes('| الرياض |'));
+      assert.equal(chunk.oversized, false);
+      assert.ok(chunk.tokenEstimate <= 25);
+    }
+  }
+});
+
+test('a fenced code block larger than the budget is never split mid-fence', () => {
+  const code = [
+    '```js',
+    'const rows = loadSalesReport(region, quarter);',
+    'const total = rows.reduce((sum, row) => sum + row.sales, 0);',
+    'console.log(formatCurrency(total, "SAR"));',
+    '```',
+  ].join('\n');
+  const text = `شرح قبل الكود هنا.\n\n${code}\n\nشرح بعد الكود هنا.`;
+  const chunks = chunkText(text, { maxTokens: 20, overlapTokens: 4 });
+  const codeChunks = chunks.filter((c) => c.blockTypes.includes('code'));
+  assert.equal(codeChunks.length, 1);
+  assert.equal(codeChunks[0].text, code);
+  assert.equal(codeChunks[0].oversized, true);
+  // The fence is not repeated as overlap into the following chunk.
+  assert.equal(chunks.filter((c) => c.text.includes('loadSalesReport')).length, 1);
+});
+
+test('preserveBlocks: false splits tables and code to fit the budget', () => {
+  const chunks = chunkText(TABLE_DOC, { maxTokens: 25, overlapTokens: 0, preserveBlocks: false });
+  assert.ok(chunks.length > 2);
+  for (const chunk of chunks) {
+    assert.equal(chunk.oversized, false);
+    assert.ok(chunk.tokenEstimate <= 25, `${chunk.id} ~${chunk.tokenEstimate}`);
+  }
+  // Content is still all there, just cut across chunks.
+  const joined = chunks.map((c) => c.text).join('\n');
+  assert.ok(joined.includes('| الدمام |'));
+});
+
+test('a table that fits packs with prose and is not repeated as overlap', () => {
+  const text = [
+    '| الاسم | القيمة |',
+    '|---|---|',
+    '| أ | ١ |',
+    '',
+    LONG_AR,
+  ].join('\n');
+  const chunks = chunkText(text, { maxTokens: 40, overlapTokens: 10 });
+  assert.ok(chunks.length > 1);
+  assert.equal(chunks.filter((c) => c.text.includes('| الاسم |')).length, 1);
+  assert.deepEqual(chunks[0].blockTypes, ['table']);
+  assert.equal(chunks[0].oversized, false);
+});
+
+test('pipe prose above a rule is not mistaken for a table', () => {
+  const text = 'اختر أ | ب من القائمة المتاحة اليوم.\n\n---\n\nنص لاحق بعد الفاصل هنا.';
+  const chunks = chunkText(text, { maxTokens: 100, overlapTokens: 0 });
+  assert.ok(chunks.every((c) => c.blockTypes.length === 0));
+  assert.ok(chunks.map((c) => c.text).join('\n').includes('اختر أ | ب'));
+});

@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/9bzero/arabic-chunker/issues"
   },
-  "description": "Zero-dependency, local-first Arabic-aware chunking for RAG: heading/paragraph/sentence boundaries with Arabic punctuation, token estimates, overlap, and offset + heading + language metadata. No embeddings API, no network.",
+  "description": "Zero-dependency, local-first Arabic-aware chunking for RAG: heading/paragraph/sentence boundaries with Arabic punctuation, token estimates, overlap, atomic tables/code blocks, and offset + heading + language metadata. No embeddings API, no network.",
   "engines": {
     "node": ">=18"
   },

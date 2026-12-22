@@ -6,6 +6,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Atomic tables and code blocks: GitHub-flavoured Markdown tables are now
+  parsed as blocks, and tables/fenced code are kept whole by default
+  (`preserveBlocks: true`) instead of being split at word boundaries. A
+  block larger than `maxTokens` gets its own chunk flagged `oversized`
+  (with `blockTypes` metadata) and is never repeated as overlap;
+  `preserveBlocks: false` / CLI `--no-preserve-blocks` restores budget-fit
+  splitting. Playground gained a preserve-blocks toggle and a sample table.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

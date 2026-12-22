@@ -9,6 +9,12 @@ export interface ChunkOptions {
   splitOnHeading?: boolean;
   /** Include the heading line in the first chunk of its section. Default true. */
   includeHeadings?: boolean;
+  /**
+   * Keep Markdown tables and fenced code blocks whole, even when one exceeds
+   * `maxTokens` (it then gets its own chunk, flagged `oversized`).
+   * Default true; `false` splits them at word boundaries to fit the budget.
+   */
+  preserveBlocks?: boolean;
   /** Prefix for chunk ids (`${sourceId}:${index}`) and `sourceId` metadata. */
   sourceId?: string | null;
 }
@@ -44,6 +50,10 @@ export interface Chunk {
   sectionId: number;
   overlapTokens: number;
   belowMinTokens: boolean;
+  /** Atomic blocks held by this chunk: any of `'table'`, `'code'`. */
+  blockTypes: ('table' | 'code')[];
+  /** True when the chunk exceeds `maxTokens` (a preserved table/code block). */
+  oversized: boolean;
   language: LanguageInfo;
   sourceId?: string;
 }

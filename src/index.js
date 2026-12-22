@@ -17,6 +17,7 @@ const DEFAULTS = {
   overlapTokens: null, // null -> derived: 15% of maxTokens, capped at 64
   splitOnHeading: true,
   includeHeadings: true,
+  preserveBlocks: true,
   sourceId: null,
 };
 
@@ -249,7 +250,7 @@ function pushSentence(out, text, start, end) {
 }
 
 // ---------------------------------------------------------------------------
-// Block parsing (headings / paragraphs / list items / code fences)
+// Block parsing (headings / paragraphs / list items / code fences / tables)
 // ---------------------------------------------------------------------------
 
 const ATX_HEADING = /^(#{1,6})(?:[ \t]+|(?=[\u0600-\u06FF]))(.+?)[ \t]*#*[ \t]*$/;
@@ -257,6 +258,19 @@ const FENCE = /^(```|~~~)/;
 const LIST_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)]|[٠-٩]{1,9}[.)])[ \t]+/;
 const HR = /^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/;
 const SETEXT = /^[ \t]*(=+|-+)[ \t]*$/;
+// GitHub-flavoured Markdown table delimiter row: | --- | :---: | ---: |
+const TABLE_DELIMITER = /^[ \t]*\|?[ \t]*:?-{1,}:?[ \t]*(?:\|[ \t]*:?-{1,}:?[ \t]*)+\|?[ \t]*$/;
+
+function isTableStart(lines, idx) {
+  // A header row containing a pipe, immediately followed by a delimiter row
+  // with the same number of cells. The cell-count check keeps a stray
+  // "a | b" line above a horizontal rule from becoming a table.
+  const header = lines[idx].raw;
+  const delimiter = lines[idx + 1]?.raw ?? '';
+  if (!header.includes('|') || !TABLE_DELIMITER.test(delimiter)) return false;
+  const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').length;
+  return cells(header) === cells(delimiter);
+}
 
 function parseBlocks(text) {
   const blocks = [];
@@ -293,6 +307,21 @@ function parseBlocks(text) {
 
     if (trimmed === '') {
       flushParagraph();
+      continue;
+    }
+
+    if (isTableStart(lines, idx)) {
+      flushParagraph();
+      let end = lines[idx + 1].end; // delimiter row
+      idx += 2;
+      // Body rows: consecutive non-blank lines containing a pipe. A row
+      // without one ends the table (it is prose again, not a broken row).
+      while (idx < lines.length && lines[idx].raw.trim() !== '' && lines[idx].raw.includes('|')) {
+        end = lines[idx].end;
+        idx += 1;
+      }
+      idx -= 1; // outer loop advances past the last table row
+      blocks.push({ type: 'table', start: line.start, end });
       continue;
     }
 
@@ -478,6 +507,7 @@ function resolveOptions(options) {
   }
   opts.splitOnHeading = Boolean(opts.splitOnHeading);
   opts.includeHeadings = Boolean(opts.includeHeadings);
+  opts.preserveBlocks = Boolean(opts.preserveBlocks);
   if (opts.sourceId !== null && opts.sourceId !== undefined && typeof opts.sourceId !== 'string') {
     throw new TypeError('chunkText: sourceId must be a string');
   }
@@ -492,6 +522,14 @@ function resolveOptions(options) {
  * punctuation (، ؛ :), then word boundaries. Overlap repeats trailing
  * sentences of the previous chunk — never across a heading, and never the
  * whole previous chunk, so packing always makes progress.
+ *
+ * Tables (GitHub-flavoured Markdown) and fenced code blocks are atomic by
+ * default (`preserveBlocks: true`): a table row or code line is meaningless
+ * without its header/fence, so the block is never split and never repeated
+ * as overlap. A block larger than `maxTokens` gets a chunk of its own and
+ * is flagged `oversized` rather than being cut mid-row — raise the budget
+ * or set `preserveBlocks: false` if a hard cap matters more than intact
+ * structure. `blockTypes` on each chunk lists the atomic blocks it holds.
  *
  * Every chunk's `text` is an exact slice of the source:
  * `text === source.slice(chunk.start, chunk.end)`, which makes citations
@@ -533,6 +571,8 @@ export function chunkText(text, options = {}) {
     };
   };
 
+  const isAtomic = (u) => opts.preserveBlocks && (u.kind === 'table' || u.kind === 'code');
+
   const addUnit = (unit) => {
     if (!current) startChunk();
     if (
@@ -542,11 +582,19 @@ export function chunkText(text, options = {}) {
       const previous = current;
       flush();
       // Overlap: trailing non-heading units of the previous chunk, trimmed
-      // from the front until the incoming unit also fits.
+      // from the front until the incoming unit also fits. An oversized
+      // atomic block gets no overlap (it is already over budget), and an
+      // atomic block is never repeated as overlap: overlap must stay a
+      // contiguous trailing slice, so packing stops at the block.
       let overlap = [];
-      if (opts.overlapTokens > 0 && previous.sectionId === sectionId) {
+      if (opts.overlapTokens > 0 && previous.sectionId === sectionId && unit.tokens <= opts.maxTokens) {
         let budget = Math.min(opts.overlapTokens, opts.maxTokens - unit.tokens);
-        const candidates = previous.units.filter((u) => u.kind !== 'heading');
+        const candidates = [];
+        for (let i = previous.units.length - 1; i >= 0; i -= 1) {
+          const u = previous.units[i];
+          if (u.kind === 'heading' || isAtomic(u)) break;
+          candidates.unshift(u);
+        }
         // Never repeat the entire previous chunk: whole units are capped at
         // candidates.length - 1 (a partial trailing-words unit may still be
         // taken from a single-unit chunk, since it cannot cover it fully).
@@ -600,11 +648,11 @@ export function chunkText(text, options = {}) {
 
     const blockText = text.slice(block.start, block.end);
     let units;
-    if (block.type === 'code') {
+    if (block.type === 'code' || block.type === 'table') {
       const tokens = estimateTokens(blockText);
-      units = tokens <= opts.maxTokens
-        ? [{ start: block.start, end: block.end, tokens, kind: 'code' }]
-        : splitWords(blockText, block.start, opts.maxTokens).map((u) => ({ ...u, kind: 'code' }));
+      units = opts.preserveBlocks || tokens <= opts.maxTokens
+        ? [{ start: block.start, end: block.end, tokens, kind: block.type }]
+        : splitWords(blockText, block.start, opts.maxTokens).map((u) => ({ ...u, kind: block.type }));
     } else {
       units = [];
       for (const sentence of splitSentences(blockText)) {
@@ -693,6 +741,13 @@ export function chunkText(text, options = {}) {
       sectionId: chunk.sectionId,
       overlapTokens: chunk.overlapTokens ?? 0,
       belowMinTokens: estimateTokens(chunkTextValue) < opts.minTokens,
+      // Atomic blocks held by this chunk ('table' / 'code'), and whether the
+      // chunk exceeds maxTokens — only possible for a preserved block (or a
+      // heading attached to one), never for split prose.
+      blockTypes: [...new Set(
+        chunk.units.filter((u) => u.kind === 'table' || u.kind === 'code').map((u) => u.kind),
+      )],
+      oversized: estimateTokens(chunkTextValue) > opts.maxTokens,
       language: analyzeLanguage(chunkTextValue),
       ...(opts.sourceId ? { sourceId: opts.sourceId } : {}),
     };

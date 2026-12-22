@@ -33,12 +33,19 @@ chunks with their offsets, heading paths, and language ratios.</p>
 
 ## طريقة التحضير
 
-ابدأ بترطيب القهوة المطحونة بكمية ماء تعادل ضعف وزنها، وانتظر ثلاثين ثانية. ثم اسكب الماء على دفعات دائرية بطيئة، محافظاً على حرارة قريبة من ٩٢ درجة. النتيجة كوب نظيف تبرز فيه الإيحاءات الفاكهية بوضوح.</textarea>
+ابدأ بترطيب القهوة المطحونة بكمية ماء تعادل ضعف وزنها، وانتظر ثلاثين ثانية. ثم اسكب الماء على دفعات دائرية بطيئة، محافظاً على حرارة قريبة من ٩٢ درجة. النتيجة كوب نظيف تبرز فيه الإيحاءات الفاكهية بوضوح.
+
+| المحصول | الارتفاع | الإيحاءات |
+|---|---|---|
+| إثيوبي | ٢٠٠٠م | ياسمين وليمون |
+| كولومبي | ١٧٥٠م | كراميل وكاكاو |
+| برازيلي | ١٢٠٠م | بندق وشوكولاتة |</textarea>
 
 <div class="controls">
   <label>maxTokens <input id="maxTokens" type="number" value="90" min="1"></label>
   <label>minTokens <input id="minTokens" type="number" value="0" min="0"></label>
   <label>overlapTokens <input id="overlapTokens" type="number" value="15" min="0"></label>
+  <label>preserveBlocks <input id="preserveBlocks" type="checkbox" checked></label>
   <button id="run">Chunk</button>
 </div>
 
@@ -76,6 +83,7 @@ function run() {
       maxTokens: Number($('#maxTokens').value),
       minTokens: Number($('#minTokens').value),
       overlapTokens: Number($('#overlapTokens').value),
+      preserveBlocks: $('#preserveBlocks').checked,
       sourceId: 'playground',
     });
   } catch (err) {
@@ -95,6 +103,8 @@ function run() {
     meta.textContent =
       `${chunk.id} · ~${chunk.tokenEstimate} tokens · chars ${chunk.start}–${chunk.end}` +
       ` · overlap ${chunk.overlapTokens} · arabic ${chunk.language.arabicRatio}` +
+      (chunk.blockTypes?.length ? ` · blocks: ${chunk.blockTypes.join(', ')}` : '') +
+      (chunk.oversized ? ' · oversized' : '') +
       (chunk.headingPath.length ? ` · ${chunk.headingPath.join(' > ')}` : '');
     const text = document.createElement('div');
     text.className = 'text';
@@ -106,7 +116,7 @@ function run() {
 }
 
 $('#run').addEventListener('click', run);
-for (const id of ['#input', '#maxTokens', '#minTokens', '#overlapTokens']) {
+for (const id of ['#input', '#maxTokens', '#minTokens', '#overlapTokens', '#preserveBlocks']) {
   $(id).addEventListener('input', run);
 }
 run();

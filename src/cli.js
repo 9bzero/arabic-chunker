@@ -20,6 +20,8 @@ Options:
   --source-id <id>     Source id used in chunk ids (default: file name)
   --no-heading-split   Allow chunks to span headings
   --no-headings        Do not include heading lines in chunk text
+  --no-preserve-blocks Split tables/code fences to fit the token budget
+                       (default: keep them whole, flagged oversized)
   --out <file>         Write output to a file instead of stdout
   -h, --help           Show this help
   -v, --version        Show version
@@ -62,6 +64,10 @@ function parseArgs(argv) {
     }
     if (arg === '--no-headings') {
       args.options.includeHeadings = false;
+      continue;
+    }
+    if (arg === '--no-preserve-blocks') {
+      args.options.preserveBlocks = false;
       continue;
     }
     if (valueFlags.has(arg)) {

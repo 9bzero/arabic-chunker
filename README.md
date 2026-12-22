@@ -60,9 +60,17 @@ ATX and setext headings, and Arabic-Indic digits (`١٢٣`).
   one sentence alone exceeds the overlap budget, its trailing words — but
   never the whole previous chunk.
 - **Budget respected.** Chunks fit `maxTokens` under the built-in estimate
-  (a heading line attached to its first chunk is the one deliberate
-  exception). Over-budget sentences subdivide at clauses, then words, then —
-  for a pathological single token — characters.
+  (a heading line attached to its first chunk is one deliberate exception).
+  Over-budget sentences subdivide at clauses, then words, then — for a
+  pathological single token — characters.
+- **Tables and code stay whole.** A GitHub-flavoured Markdown table or a
+  fenced code block is atomic by default (`preserveBlocks: true`): it is
+  never split mid-row/mid-fence and never repeated as overlap, because a
+  row without its header (or a line without its fence) retrieves as noise.
+  A block larger than `maxTokens` gets its own chunk flagged `oversized`,
+  with `blockTypes` naming what it holds; set `preserveBlocks: false` (or
+  `--no-preserve-blocks`) when a hard token cap matters more than intact
+  structure.
 - **Deterministic and offline.** Same input, same chunks. No network, no
   randomness, no dependencies.
 
@@ -79,6 +87,8 @@ ATX and setext headings, and Arabic-Indic digits (`١٢٣`).
 | `heading`, `headingPath`, `headingLevel`, `sectionId` | Section context |
 | `overlapTokens` | Tokens repeated from the previous chunk |
 | `belowMinTokens` | True when a small chunk could not merge |
+| `blockTypes` | Atomic blocks held: any of `'table'`, `'code'` |
+| `oversized` | True when a preserved table/code block exceeds `maxTokens` |
 | `language` | `{ dominant, arabicRatio, latinRatio, … }` for this chunk |
 
 ## API
@@ -104,6 +114,7 @@ import {
 | `overlapTokens` | 15% of `maxTokens`, cap 64 | Must be `< maxTokens`; `0` disables |
 | `splitOnHeading` | `true` | `false` lets chunks span headings |
 | `includeHeadings` | `true` | Heading line included in its section's first chunk |
+| `preserveBlocks` | `true` | Tables/code fences never split; an over-budget block gets its own `oversized` chunk. `false` splits them to fit |
 | `sourceId` | `null` | Prefixes chunk ids, carried in metadata |
 
 ### Token estimate
@@ -119,6 +130,7 @@ model's real tokenizer and leave headroom.
 ```bash
 arabic-chunker doc.md --max-tokens 256 --min-tokens 40 --overlap 32
 arabic-chunker doc.md --format markdown --out chunks.md
+arabic-chunker doc.md --no-preserve-blocks   # hard cap over intact tables/code
 cat doc.md | arabic-chunker --source-id my-doc
 arabic-chunker --help
 ```
