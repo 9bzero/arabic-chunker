@@ -19,6 +19,7 @@ const DEFAULTS = {
   includeHeadings: true,
   preserveBlocks: true,
   sourceId: null,
+  countTokens: null, // null -> estimateTokens heuristic
 };
 
 function round4(n) {
@@ -397,7 +398,7 @@ function splitClauses(text, base) {
   return clauses.map((c) => ({ start: base + c.start, end: base + c.end }));
 }
 
-function splitWords(text, base, maxTokens) {
+function splitWords(text, base, maxTokens, countTokens = estimateTokens) {
   const words = [...text.matchAll(/\S+/gu)].map((m) => ({
     start: base + m.index,
     end: base + m.index + m[0].length,
@@ -406,7 +407,7 @@ function splitWords(text, base, maxTokens) {
   const units = [];
   let current = null;
   for (const word of words) {
-    const wordTokens = estimateTokens(word.text);
+    const wordTokens = countTokens(word.text);
     if (wordTokens > maxTokens) {
       if (current) units.push(current);
       current = null;
@@ -417,7 +418,7 @@ function splitWords(text, base, maxTokens) {
         units.push({
           start: word.start + s,
           end: word.start + s + piece.length,
-          tokens: estimateTokens(piece),
+          tokens: countTokens(piece),
         });
       }
       continue;
@@ -436,19 +437,19 @@ function splitWords(text, base, maxTokens) {
   return units;
 }
 
-function sentenceUnits(source, sentence, maxTokens) {
-  const tokens = estimateTokens(sentence.text);
+function sentenceUnits(source, sentence, maxTokens, countTokens = estimateTokens) {
+  const tokens = countTokens(sentence.text);
   if (tokens <= maxTokens) {
     return [{ start: sentence.start, end: sentence.end, tokens, kind: 'sentence' }];
   }
   const units = [];
   for (const clause of splitClauses(sentence.text, sentence.start)) {
     const clauseText = source.slice(clause.start, clause.end);
-    const clauseTokens = estimateTokens(clauseText);
+    const clauseTokens = countTokens(clauseText);
     if (clauseTokens <= maxTokens) {
       units.push({ ...clause, tokens: clauseTokens, kind: 'clause' });
     } else {
-      for (const piece of splitWords(clauseText, clause.start, maxTokens)) {
+      for (const piece of splitWords(clauseText, clause.start, maxTokens, countTokens)) {
         units.push({ ...piece, kind: 'words' });
       }
     }
@@ -457,14 +458,14 @@ function sentenceUnits(source, sentence, maxTokens) {
 }
 
 /** Trailing words of a unit fitting a token budget, as an overlap unit. */
-function trailingWords(source, unit, budget) {
+function trailingWords(source, unit, budget, countTokens = estimateTokens) {
   if (budget <= 0) return null;
   const slice = source.slice(unit.start, unit.end);
   const words = [...slice.matchAll(/\S+/gu)];
   let tokens = 0;
   let first = null;
   for (let i = words.length - 1; i >= 0; i -= 1) {
-    const wordTokens = estimateTokens(words[i][0]);
+    const wordTokens = countTokens(words[i][0]);
     if (tokens + wordTokens > budget) break;
     tokens += wordTokens;
     first = words[i];
@@ -511,6 +512,24 @@ function resolveOptions(options) {
   if (opts.sourceId !== null && opts.sourceId !== undefined && typeof opts.sourceId !== 'string') {
     throw new TypeError('chunkText: sourceId must be a string');
   }
+  if (opts.countTokens !== null && opts.countTokens !== undefined &&
+      typeof opts.countTokens !== 'function') {
+    throw new TypeError('chunkText: countTokens must be a function (text) => number');
+  }
+  if (!opts.countTokens) { opts.countTokens = estimateTokens; return opts; }
+  const counter = opts.countTokens;
+  opts.countTokens = (text) => {
+    const n = counter(text);
+    if (!Number.isFinite(n) || n < 0) {
+      throw new TypeError(`chunkText: countTokens must return a non-negative finite number, got ${n}`);
+    }
+    // A counter that returns 0 for real text would silently disable the
+    // budget; treat that as a bug in the counter, not as free chunks.
+    if (n === 0 && text.trim() !== '') {
+      throw new TypeError('chunkText: countTokens returned 0 for non-empty text');
+    }
+    return n;
+  };
   return opts;
 }
 
@@ -530,6 +549,10 @@ function resolveOptions(options) {
  * is flagged `oversized` rather than being cut mid-row — raise the budget
  * or set `preserveBlocks: false` if a hard cap matters more than intact
  * structure. `blockTypes` on each chunk lists the atomic blocks it holds.
+ *
+ * Token budgets use the built-in heuristic by default. Pass
+ * `countTokens: (text) => number` to plug in your embedding model's real
+ * tokenizer — budgets, overlap, and `tokenEstimate` then follow it.
  *
  * Every chunk's `text` is an exact slice of the source:
  * `text === source.slice(chunk.start, chunk.end)`, which makes citations
@@ -611,7 +634,7 @@ export function chunkText(text, options = {}) {
             const cap = candidates.length === 1
               ? Math.min(budget, candidates[i].tokens - 1)
               : budget;
-            const partial = trailingWords(text, candidates[i], cap);
+            const partial = trailingWords(text, candidates[i], cap, opts.countTokens);
             if (partial) overlap.unshift(partial);
             break;
           }
@@ -637,7 +660,7 @@ export function chunkText(text, options = {}) {
         const unit = {
           start: block.start,
           end: block.end,
-          tokens: estimateTokens(text.slice(block.start, block.end)),
+          tokens: opts.countTokens(text.slice(block.start, block.end)),
           kind: 'heading',
         };
         if (opts.splitOnHeading) pendingHeadings.push(unit);
@@ -649,10 +672,10 @@ export function chunkText(text, options = {}) {
     const blockText = text.slice(block.start, block.end);
     let units;
     if (block.type === 'code' || block.type === 'table') {
-      const tokens = estimateTokens(blockText);
+      const tokens = opts.countTokens(blockText);
       units = opts.preserveBlocks || tokens <= opts.maxTokens
         ? [{ start: block.start, end: block.end, tokens, kind: block.type }]
-        : splitWords(blockText, block.start, opts.maxTokens).map((u) => ({ ...u, kind: block.type }));
+        : splitWords(blockText, block.start, opts.maxTokens, opts.countTokens).map((u) => ({ ...u, kind: block.type }));
     } else {
       units = [];
       for (const sentence of splitSentences(blockText)) {
@@ -661,10 +684,10 @@ export function chunkText(text, options = {}) {
           start: block.start + sentence.start,
           end: block.start + sentence.end,
         };
-        units.push(...sentenceUnits(text, shifted, opts.maxTokens));
+        units.push(...sentenceUnits(text, shifted, opts.maxTokens, opts.countTokens));
       }
       if (units.length === 0 && blockText.trim() !== '') {
-        units = splitWords(blockText, block.start, opts.maxTokens)
+        units = splitWords(blockText, block.start, opts.maxTokens, opts.countTokens)
           .map((u) => ({ ...u, kind: 'words' }));
       }
     }
@@ -731,7 +754,7 @@ export function chunkText(text, options = {}) {
       start,
       end,
       charCount: end - start,
-      tokenEstimate: estimateTokens(chunkTextValue),
+      tokenEstimate: opts.countTokens(chunkTextValue),
       wordCount: countWords(chunkTextValue),
       sentenceCount: chunk.units.filter((u) => u.kind === 'sentence').length,
       paragraphCount: chunk.units.filter((u) => u.paragraphStart).length,
@@ -740,14 +763,14 @@ export function chunkText(text, options = {}) {
       headingLevel: chunk.headingLevel,
       sectionId: chunk.sectionId,
       overlapTokens: chunk.overlapTokens ?? 0,
-      belowMinTokens: estimateTokens(chunkTextValue) < opts.minTokens,
+      belowMinTokens: opts.countTokens(chunkTextValue) < opts.minTokens,
       // Atomic blocks held by this chunk ('table' / 'code'), and whether the
       // chunk exceeds maxTokens — only possible for a preserved block (or a
       // heading attached to one), never for split prose.
       blockTypes: [...new Set(
         chunk.units.filter((u) => u.kind === 'table' || u.kind === 'code').map((u) => u.kind),
       )],
-      oversized: estimateTokens(chunkTextValue) > opts.maxTokens,
+      oversized: opts.countTokens(chunkTextValue) > opts.maxTokens,
       language: analyzeLanguage(chunkTextValue),
       ...(opts.sourceId ? { sourceId: opts.sourceId } : {}),
     };

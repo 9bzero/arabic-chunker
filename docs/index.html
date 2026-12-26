@@ -62,11 +62,11 @@ setTimeout(() => {
 }, 8000);
 </script>
 <script type="module">
-// Prefer the copy next to this page (local repo serving); fall back to the
-// published source on the CDN (GitHub Pages serves only docs/).
+// Synced local copy first (GitHub Pages serves only docs/); the CDN is
+// only a fallback if the copy is missing.
 let lib;
 try {
-  lib = await import('../src/index.js');
+  lib = await import('./arabic-chunker.js');
 } catch {
   lib = await import('https://cdn.jsdelivr.net/gh/9bzero/arabic-chunker@main/src/index.js');
 }

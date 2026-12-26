@@ -6,6 +6,22 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- Pluggable token counter: `countTokens: (text) => number` in
+  `chunkText` options. Budgets, overlap, and `tokenEstimate` follow
+  your embedding model's real tokenizer instead of the built-in
+  heuristic. A counter returning 0 for non-empty text, or a
+  non-finite/negative number, throws instead of silently disabling
+  the budget.
+- Published benchmark: 14 synthetic Arabic/mixed documents in
+  `benchmark/`, measuring exact offsets, budget compliance,
+  coverage, heading discipline, and sentence-boundary endings
+  against a fixed-character baseline. Playground now loads a synced
+  local copy of the library.
+
 ### Added
 
 - Atomic tables and code blocks: GitHub-flavoured Markdown tables are now

@@ -358,3 +358,40 @@ test('pipe prose above a rule is not mistaken for a table', () => {
   assert.ok(chunks.every((c) => c.blockTypes.length === 0));
   assert.ok(chunks.map((c) => c.text).join('\n').includes('اختر أ | ب'));
 });
+
+test('countTokens plugs a real tokenizer into budgets and metadata', () => {
+  const text = 'كلمة '.repeat(40).trim() + '.';
+  // A counter that charges 10 tokens per word: budget 50 -> <=5 words/chunk.
+  const byWord = (t) => t.trim() === '' ? 0 : t.trim().split(/\s+/).length * 10;
+  const chunks = chunkText(text, { maxTokens: 50, overlapTokens: 0, countTokens: byWord });
+  assert.ok(chunks.length >= 8);
+  for (const c of chunks) {
+    assert.ok(c.tokenEstimate <= 50, `chunk over budget: ${c.tokenEstimate}`);
+    assert.equal(c.tokenEstimate, byWord(c.text));
+    assert.equal(text.slice(c.start, c.end), c.text);
+  }
+  assert.throws(() => chunkText(text, { countTokens: 'nope' }), /must be a function/);
+  assert.throws(() => chunkText(text, { countTokens: () => 0 }), /returned 0/);
+  assert.throws(() => chunkText(text, { countTokens: () => Number.NaN }), /non-negative finite/);
+});
+
+test('benchmark corpus invariants hold', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { documents } = JSON.parse(readFileSync(new URL('../benchmark/corpus.json', import.meta.url), 'utf8'));
+  assert.ok(documents.length >= 10);
+  for (const doc of documents) {
+    for (const c of chunkText(doc.text, doc.options)) {
+      assert.equal(doc.text.slice(c.start, c.end), c.text, doc.id);
+      assert.ok(c.oversized || c.tokenEstimate <= doc.options.maxTokens, doc.id);
+    }
+  }
+});
+
+test('playground ships a synced local copy of the library (no CDN dependency)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const docsCopy = readFileSync(new URL('../docs/arabic-chunker.js', import.meta.url), 'utf8');
+  assert.equal(docsCopy, src, 'docs/arabic-chunker.js must match src/index.js — copy it over after editing the library');
+  const page = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.match(page, /import\('\.\/arabic-chunker\.js'\)/);
+});

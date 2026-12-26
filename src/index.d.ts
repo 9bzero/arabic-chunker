@@ -17,6 +17,12 @@ export interface ChunkOptions {
   preserveBlocks?: boolean;
   /** Prefix for chunk ids (`${sourceId}:${index}`) and `sourceId` metadata. */
   sourceId?: string | null;
+  /**
+   * Plug in a real tokenizer: budgets, overlap, and `tokenEstimate` then
+   * follow it instead of the built-in heuristic. Must return a
+   * non-negative finite number, and > 0 for non-empty text.
+   */
+  countTokens?: ((text: string) => number) | null;
 }
 
 export interface LanguageInfo {

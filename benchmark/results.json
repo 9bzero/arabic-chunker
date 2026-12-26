@@ -1,0 +1,68 @@
+{
+  "documents": 14,
+  "chunks": 124,
+  "exactOffsets": "124/124",
+  "budgetCompliance": 1,
+  "coverage": 1,
+  "headingCrossings": 0,
+  "sentenceBoundaryRate": 0.8629032258064516,
+  "baselineSentenceBoundaryRate": 0.3064516129032258,
+  "perDocument": {
+    "arabic-prose": {
+      "chunks": 7,
+      "boundaryEnds": 7
+    },
+    "headings": {
+      "chunks": 24,
+      "boundaryEnds": 24
+    },
+    "questions": {
+      "chunks": 5,
+      "boundaryEnds": 5
+    },
+    "table": {
+      "chunks": 8,
+      "boundaryEnds": 7
+    },
+    "code": {
+      "chunks": 8,
+      "boundaryEnds": 7
+    },
+    "mixed": {
+      "chunks": 7,
+      "boundaryEnds": 7
+    },
+    "long-sentence": {
+      "chunks": 8,
+      "boundaryEnds": 1
+    },
+    "abbreviations": {
+      "chunks": 4,
+      "boundaryEnds": 4
+    },
+    "list": {
+      "chunks": 6,
+      "boundaryEnds": 6
+    },
+    "quotes": {
+      "chunks": 4,
+      "boundaryEnds": 4
+    },
+    "english": {
+      "chunks": 7,
+      "boundaryEnds": 7
+    },
+    "small-budget": {
+      "chunks": 16,
+      "boundaryEnds": 8
+    },
+    "no-overlap": {
+      "chunks": 4,
+      "boundaryEnds": 4
+    },
+    "setext": {
+      "chunks": 16,
+      "boundaryEnds": 16
+    }
+  }
+}
