@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/9bzero/arabic-chunker/issues"
   },
-  "description": "Will your Arabic RAG chunks break mid-sentence? Zero-dependency, local-first Arabic-aware chunking: heading/paragraph/sentence boundaries with Arabic punctuation, exact offsets, overlap, atomic tables/code, pluggable token counter. No embeddings API, no network.",
+  "description": "Zero-dependency, local-first Arabic-aware chunking: heading/paragraph/sentence boundaries with Arabic punctuation, exact offsets, overlap, atomic tables/code, pluggable token counter. No embeddings API, no network.",
   "engines": {
     "node": ">=18"
   },

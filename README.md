@@ -1,25 +1,25 @@
-# Will your Arabic RAG chunks break mid-sentence?
+# arabic-chunker
 
 [![CI](https://github.com/9bzero/arabic-chunker/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/arabic-chunker/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/9bzero/arabic-chunker)](https://github.com/9bzero/arabic-chunker/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Node >=18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
 
 **Arabic-aware chunking for RAG — locally, deterministically, with zero
 dependencies.** Boundaries follow document structure (headings →
 paragraphs → sentences → clauses) and Arabic punctuation (`؟` `…` `،`
-`؛`), instead of slicing every N characters and hoping.
+`؛`), instead of slicing every N characters.
 
 - **Exact offsets:** `chunk.text === source.slice(chunk.start, chunk.end)`,
-  always — citations and highlighting are trivial.
+  always, which keeps citations and highlighting simple.
 - **Sections stay intact:** chunks never span two headings by default,
   and tables/code blocks are atomic, never split mid-row or mid-fence.
 - **Your tokenizer, if you have one:** budgets use a built-in heuristic,
   or plug in `countTokens` from your embedding model.
-- **Honest scope:** "semantic-ish" — structure-aware, not embedding
+- **Scope:** "semantic-ish" — structure-aware, not embedding
   similarity. No API key, no model download, no network.
 
 **[Try it in your browser](https://9bzero.github.io/arabic-chunker/)** —
 paste Arabic text, tune budgets, inspect chunks; runs in your page.
 
-## 10-second demo
+## Example
 
 ```bash
 git clone https://github.com/9bzero/arabic-chunker.git
@@ -47,7 +47,7 @@ for (const chunk of chunks) {
 }
 ```
 
-## Evidence, not adjectives
+## Numbers
 
 | Check | Published result |
 | --- | ---: |
@@ -222,7 +222,7 @@ much. Offsets stay exact, so you can deduplicate by range.
 source slice; `normalizeArabic` is a separate helper for dedup/search
 keys.
 
-## Honest limits
+## Limits
 
 - **Heuristic tokens by default.** Arabic/Latin character ratios are
   approximations; a chunk can exceed a real model's limit if you size
